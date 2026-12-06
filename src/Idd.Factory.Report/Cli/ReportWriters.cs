@@ -144,11 +144,12 @@ public static class ReportWriters
         writer.WriteLine();
         writer.WriteLine("Factory project state");
         writer.WriteLine("---------------------");
-        writer.WriteLine($"Active request:          {Present(report.FactoryProjectState.CurrentRequestPresent)}");
+        writer.WriteLine($"Unfinished run (now):    {CurrentDirectoryStatus(report.FactoryProjectState.CurrentDirectoryPresent)}");
+        writer.WriteLine($"Request file:            {Present(report.FactoryProjectState.CurrentRequestPresent)}");
         writer.WriteLine($"Remaining plan:          {Present(report.FactoryProjectState.CurrentPlanPresent)}");
         writer.WriteLine($"Pending question:        {Present(report.FactoryProjectState.CurrentQuestionPresent)}");
         writer.WriteLine($"Verification failure:    {Present(report.FactoryProjectState.VerificationFailurePresent)}");
-        writer.WriteLine($"Archived result:         {Present(report.FactoryProjectState.ArchivedResultPresent)}");
+        writer.WriteLine($"History present:         {Present(report.FactoryProjectState.ArchivedResultPresent)}");
 
         if (verbose)
         {
@@ -239,6 +240,13 @@ public static class ReportWriters
         writer.WriteLine($"- Protocol validation: {report.Completion.ProtocolValidation}");
 
         writer.WriteLine();
+        writer.WriteLine("## Worktree state at inspection");
+        writer.WriteLine();
+        writer.WriteLine($"- Unfinished run: {CurrentDirectoryStatus(report.FactoryProjectState.CurrentDirectoryPresent)}");
+        writer.WriteLine($"- Request file: {Present(report.FactoryProjectState.CurrentRequestPresent)}");
+        writer.WriteLine($"- Remaining plan: {Present(report.FactoryProjectState.CurrentPlanPresent)}");
+        writer.WriteLine($"- History present (not attributed to this run): {Present(report.FactoryProjectState.ArchivedResultPresent)}");
+        writer.WriteLine();
         writer.WriteLine("## Token accounting");
         writer.WriteLine();
         writer.WriteLine($"- Root reported input: {Num(report.Metrics.RootReportedTokens.InputTokens)}");
@@ -282,6 +290,9 @@ public static class ReportWriters
             writer.WriteLine($"- End boundary: {report.Run.EndBoundary.Confidence} — {report.Run.EndBoundary.Evidence ?? "unavailable"}");
         }
     }
+
+    private static string CurrentDirectoryStatus(bool? value) =>
+        value switch { true => "present", false => "absent", null => "unknown" };
 
     private static IEnumerable<string> AgentTreeLines(IReadOnlyList<AgentReport> agents)
     {

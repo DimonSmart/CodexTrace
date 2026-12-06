@@ -442,14 +442,15 @@ public sealed class FactoryReportEngine
         }
 
         var stateInfo = ReadFactoryProjectState(repository);
-        if (result == "completed" && stateInfo.CurrentRequestPresent)
+        // Project state describes the worktree at inspection time, not the historical run.
+        if (stateInfo.CurrentStateIssue is { } issue)
         {
             diagnostics.Add(new Diagnostic
             {
                 Severity = "warning",
                 Category = "factory",
-                Code = "completed_with_active_request",
-                Message = "Factory result is COMPLETED but .idd/factory/current/request.md still exists."
+                Code = "current_directory_unavailable",
+                Message = issue
             });
         }
 
@@ -2208,21 +2209,52 @@ public sealed class FactoryReportEngine
         return values.Length == 0 ? null : values.Sum();
     }
 
-    private static FactoryProjectState ReadFactoryProjectState(string repository)
+    internal static FactoryProjectState ReadFactoryProjectState(string repository)
     {
         var current = Path.Combine(repository, ".idd", "factory", "current");
         var results = Path.Combine(repository, ".idd", "factory", "results");
-        bool Has(string name) => File.Exists(Path.Combine(current, name));
+        bool? directoryPresent;
+        string? issue = null;
+        try
+        {
+            var attributes = File.GetAttributes(current);
+            if (attributes.HasFlag(FileAttributes.Directory) && !attributes.HasFlag(FileAttributes.ReparsePoint))
+                directoryPresent = true;
+            else
+            {
+                directoryPresent = null;
+                issue = "Factory current path is not a regular directory.";
+            }
+        }
+        catch (FileNotFoundException) { directoryPresent = false; }
+        catch (DirectoryNotFoundException) { directoryPresent = false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            directoryPresent = null;
+            issue = "Cannot inspect Factory current directory: " + ex.Message;
+        }
+
+        bool Has(string name) => directoryPresent == true && File.Exists(Path.Combine(current, name));
+        bool historyPresent;
+        try
+        {
+            historyPresent = Directory.Exists(results) && Directory.EnumerateFileSystemEntries(results).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            historyPresent = false;
+        }
         return new FactoryProjectState
         {
+            CurrentDirectoryPresent = directoryPresent,
+            CurrentStateIssue = issue,
             CurrentRequestPresent = Has("request.md"),
             CurrentPlanPresent = Has("plan.md"),
             CurrentCompletedPresent = Has("completed.md"),
             CurrentAnswersPresent = Has("answers.md"),
             CurrentQuestionPresent = Has("question.md"),
             VerificationFailurePresent = Has("verification-failure.md"),
-            ArchivedResultPresent = Directory.Exists(results) &&
-                                    Directory.EnumerateFileSystemEntries(results).Any()
+            ArchivedResultPresent = historyPresent
         };
     }
 

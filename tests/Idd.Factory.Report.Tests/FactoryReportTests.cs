@@ -15,6 +15,39 @@ public sealed partial class FactoryReportTests : IDisposable
     }
 
     [Fact]
+    public void Report_ProjectStateUsesDirectoryNotRequestAndKeepsHistorySeparate()
+    {
+        var repo = Path.Combine(_root, "lifecycle");
+        var factory = Path.Combine(repo, ".idd", "factory");
+        var current = Path.Combine(factory, "current");
+        var archive = Path.Combine(factory, "results", "previous-completed");
+        Directory.CreateDirectory(archive);
+        File.WriteAllText(Path.Combine(archive, "request.md"), "old request");
+        File.WriteAllText(Path.Combine(archive, "plan.md"), "old plan");
+        var idle = FactoryReportEngine.ReadFactoryProjectState(repo);
+        Assert.Equal(false, idle.CurrentDirectoryPresent);
+        Assert.True(idle.ArchivedResultPresent);
+        Assert.False(idle.CurrentRequestPresent);
+        Assert.False(idle.CurrentPlanPresent);
+
+        Directory.CreateDirectory(current);
+        var preparing = FactoryReportEngine.ReadFactoryProjectState(repo);
+        Assert.Equal(true, preparing.CurrentDirectoryPresent);
+        Assert.False(preparing.CurrentRequestPresent);
+        Assert.False(preparing.CurrentPlanPresent);
+
+        File.WriteAllText(Path.Combine(current, "request.md"), "new request");
+        Assert.True(FactoryReportEngine.ReadFactoryProjectState(repo).CurrentRequestPresent);
+        Directory.Move(current, Path.Combine(factory, "results", "new-completed"));
+        Assert.Equal(false, FactoryReportEngine.ReadFactoryProjectState(repo).CurrentDirectoryPresent);
+
+        File.WriteAllText(current, "not a directory");
+        var invalid = FactoryReportEngine.ReadFactoryProjectState(repo);
+        Assert.Null(invalid.CurrentDirectoryPresent);
+        Assert.NotNull(invalid.CurrentStateIssue);
+    }
+
+    [Fact]
     public void Report_PreservesRemovedModelRejectionWithoutInventingAWorker()
     {
         var repo = Path.Combine(_root, "repo-removed-model");

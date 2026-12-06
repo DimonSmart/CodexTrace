@@ -122,6 +122,9 @@ public sealed class ReportMetrics
 
 public sealed class FactoryProjectState
 {
+    // Null means the current path cannot safely be classified.
+    public bool? CurrentDirectoryPresent { get; init; }
+    public string? CurrentStateIssue { get; init; }
     public bool CurrentRequestPresent { get; init; }
     public bool CurrentPlanPresent { get; init; }
     public bool CurrentCompletedPresent { get; init; }
