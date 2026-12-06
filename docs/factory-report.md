@@ -170,11 +170,11 @@ trace evidence; they do not execute checks or create Factory lifecycle state.
 
 ## Factory project state
 
-`.idd/factory/current/` and `.idd/factory/results/` are supplemental project-state evidence only. They are never used to reconstruct execution history. Missing request/plan after a successful run is normal; a missing archived result is not itself a warning.
+The current directory alone determines whether the inspected worktree has an unfinished run, including empty or incomplete Preparation. Request/plan presence is diagnostic only. An invalid or inaccessible current path is unknown, not idle. Results are reported only as history presence; individual archives are not attributed to the currently inspected trace. The worktree snapshot is not historical execution evidence and does not change a past run result.
 
 ## JSON schema
 
-Schema version remains `3` (no metric fields were added or renamed). `toolBatches`, actual worker settings, and other
+Schema version remains `3` (no metric fields were added or renamed). Project state adds nullable `currentDirectoryPresent` and `currentStateIssue`. `toolBatches`, actual worker settings, and other
 unavailable metrics use nullable representation so a real zero is distinct from
 unavailable evidence.
 
